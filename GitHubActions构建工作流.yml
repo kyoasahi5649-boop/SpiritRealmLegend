@@ -1,0 +1,62 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v3
+      
+    - name: Setup Godot
+      uses: chickensoft-games/setup-godot@v1
+      with:
+        version: 4.2.1
+        
+    - name: Install Android SDK
+      uses: android-actions/setup-android@v2
+      
+    - name: Install Android platform and build tools
+      run: |
+        sdkmanager "platforms;android-33"
+        sdkmanager "build-tools;33.0.0"
+        
+    - name: Install Godot Android export templates
+      run: |
+        mkdir -p ~/.local/share/godot/export_templates/4.2.1.stable
+        cd ~/.local/share/godot/export_templates/4.2.1.stable
+        wget -q https://downloads.tuxfamily.org/godotengine/4.2.1/Godot_v4.2.1-stable_export_templates.tpz
+        unzip -q Godot_v4.2.1-stable_export_templates.tpz
+        rm Godot_v4.2.1-stable_export_templates.tpz
+        
+    - name: Build Android APK
+      run: |
+        mkdir -p build/android
+        godot --headless --export-release "Android" "build/android/灵境传说.apk"
+      continue-on-error: true
+      
+    - name: Upload APK artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: 灵境传说-APK
+        path: build/android/*.apk
+        
+    - name: Create Release
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: softprops/action-gh-release@v1
+      with:
+        files: build/android/*.apk
+        tag_name: v1.0.${{ github.run_number }}
+        name: 灵境传说 v1.0.${{ github.run_number }}
+        body: |
+          自动构建的APK文件
+          构建时间: ${{ github.event.head_commit.timestamp }}
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
